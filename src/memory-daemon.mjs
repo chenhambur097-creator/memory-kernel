@@ -5,6 +5,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { MemoryKernel } from './kernel.mjs';
 import { createCognition } from './cognition.mjs';
 
@@ -27,6 +28,7 @@ try {
   console.warn(`[config] ${CONFIG_PATH} not found or invalid; using defaults (see config.example.json)`);
 }
 const PORT = Number(process.env.MEM_DAEMON_PORT || CONFIG.port || 3721);
+const API_TOKEN = process.env.MEM_API_TOKEN || '';   // unset = local loopback, no auth
 const DATA_DIR = path.resolve(CONFIG.dataDir || process.env.MEM_DATA_DIR || 'data');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
@@ -49,6 +51,7 @@ const cognition = createCognition({
   kernel,
   config: {
     ...CONFIG,
+    dataDir: DATA_DIR,
     exportL1Dir: CONFIG.exportL1Dir ? path.resolve(CONFIG.exportL1Dir) : path.join(DATA_DIR, 'compiled_l1'),
   },
 });
@@ -93,6 +96,16 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1');
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   try {
+    if (API_TOKEN) {
+      const got = String(req.headers.authorization || '');
+      const want = `Bearer ${API_TOKEN}`;
+      const digest = (v) => crypto.createHash('sha256').update(v).digest();
+      if (got.length !== want.length || !crypto.timingSafeEqual(digest(got), digest(want))) {
+        res.statusCode = 401;
+        res.end(JSON.stringify({ ok: false, error: 'unauthorized' }));
+        return;
+      }
+    }
     if (req.method === 'GET' && url.pathname === '/health') {
       res.end(JSON.stringify({
         ok: true,

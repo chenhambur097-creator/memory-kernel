@@ -5,6 +5,8 @@
   "maxL1Bytes": 4096,
   "dreamHour": 4,
   "pollIntervalMs": 2500,
+  "consolidationChunkChars": 12000,
+  "consolidationEventChars": 4000,
   "ignoreSessions": [],
   "adapters": []
 }

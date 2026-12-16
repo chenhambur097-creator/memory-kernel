@@ -1,5 +1,7 @@
 import readline from 'node:readline';
 const DAEMON_URL = process.env.MEM_DAEMON_URL || 'http://127.0.0.1:3721';const AGENT_ID = process.env.MEM_AGENT_ID || 'agent_a';
+const API_TOKEN = process.env.MEM_API_TOKEN || '';
+const authHeaders = API_TOKEN ? { Authorization: `Bearer ${API_TOKEN}` } : {};
 const TOOLS = [
   {
     name: 'memory_recall',
@@ -32,7 +34,7 @@ const TOOLS = [
 function send(msg) { process.stdout.write(JSON.stringify(msg) + '\n'); }
 async function handleToolCall(name, args) {
   if (name === 'memory_recall') {
-    const r = await fetch(`${DAEMON_URL}/recall?agent=${encodeURIComponent(AGENT_ID)}&q=${encodeURIComponent(args.query || '')}`);
+    const r = await fetch(`${DAEMON_URL}/recall?agent=${encodeURIComponent(AGENT_ID)}&q=${encodeURIComponent(args.query || '')}`, { headers: authHeaders });
     const d = await r.json();
     if (d.skipped || !d.promptBlock) return `${d.moodLine || ''}\n（当前无需额外调取长期记忆）`;
     return `${d.moodLine}\n${d.promptBlock}`;
@@ -43,14 +45,14 @@ async function handleToolCall(name, args) {
     u.searchParams.set('mode', args.mode || 'search_slice');
     if (args.anchor_event_id) u.searchParams.set('anchor', args.anchor_event_id);
     if (args.query) u.searchParams.set('q', args.query);
-    const r = await fetch(u);
+    const r = await fetch(u, { headers: authHeaders });
     const d = await r.json();
     if (!d.items?.length) return '未查到有权限访问的相关原话记录。';
     const text = d.items.map(it => `[${it.time}] (${it.event_id}) ${it.speaker}: ${it.text}`).join('\n');
     return d.truncated ? `${text}\n...(已按单次上下文预算截断)` : text;
   }
   if (name === 'memory_reanchor') {
-    const r = await fetch(`${DAEMON_URL}/reanchor?agent=${encodeURIComponent(AGENT_ID)}`);
+    const r = await fetch(`${DAEMON_URL}/reanchor?agent=${encodeURIComponent(AGENT_ID)}`, { headers: authHeaders });
     const d = await r.json();
     return d.text || '重锚定完成。';
   }

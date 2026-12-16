@@ -214,7 +214,6 @@ export class MemoryKernel {
       const [type, id] = key.split(':');
       const meta = this.#loadMemoryDetail(agentId, type, id);
       if (!meta) continue;
-      if (tempWindow && (meta.event_ts < tempWindow.from || meta.event_ts > tempWindow.to)) continue;
 
       let rrf = 0;
       if (r.fts) rrf += 1.0 / (ENGINE_CONSTANTS.RRF_K + r.fts);
@@ -226,7 +225,13 @@ export class MemoryKernel {
       const refractory = meta.last_surfaced_at ? (1 - Math.exp(-dtSurf / ENGINE_CONSTANTS.REFRACTORY_TAU_MS)) : 1.0;
       const moodBias = 1 + ENGINE_CONSTANTS.MOOD_CONGRUENCE_BETA * curState.valence * (meta.valence ?? 0);
 
-      const finalScore = rrf * salience * refractory * moodBias;
+      let finalScore = rrf * salience * refractory * moodBias;
+      /* Soft temporal preference: a query mentioning 今天/昨天 gives a bounded boost to
+         memories whose source event falls inside that window, but never hard-filters
+         older memories out of the candidate set. */
+      if (tempWindow && meta.event_ts >= tempWindow.from && meta.event_ts <= tempWindow.to) {
+        finalScore *= 1.25;
+      }
       if (finalScore >= ENGINE_CONSTANTS.RETRIEVAL_GATE_MIN) {
         scored.push({ ...meta, target_type: type, target_id: id, score: finalScore, paths: r });
       }
