@@ -135,7 +135,7 @@ export function createCognition({ db, kernel, config = {}, env = process.env, ll
         const gap = db.prepare(`
           SELECT gap_id, question_core FROM epistemic_gaps
           WHERE agent_id=? AND status='active' AND curiosity_drive >= 0.65
-            AND (? - last_nudged_at) > 6 * 3600_000
+            AND (? - COALESCE(last_nudged_at, 0)) > 21600000
           ORDER BY curiosity_drive DESC LIMIT 1
         `).get(agentId, now);
         if (gap) {
@@ -402,9 +402,18 @@ export function createCognition({ db, kernel, config = {}, env = process.env, ll
         withTransaction(db, () => {
           if (rem.relational_l1 && !RELATIVE_TIME_RE.test(rem.relational_l1)) {
             const ver = db.prepare(`SELECT COALESCE(MAX(version), 0) AS v FROM l1_core_blocks WHERE agent_id=?`).get(ag).v;
+            const gaps = db.prepare(`
+              SELECT question_core FROM epistemic_gaps
+              WHERE agent_id=? AND status='active' AND curiosity_drive >= 0.55
+              ORDER BY curiosity_drive DESC LIMIT 3
+            `).all(ag);
+            const curiosity = gaps.length
+              ? `\n\n## 最近有点在意的事\n${gaps.map(g => `- ${g.question_core}`).join('\n')}\n聊到相关话题时可顺势自然提起，不要生硬发问或像查户口。`
+              : '';
+            const compiledText = `${rem.relational_l1}${curiosity}`;
             db.prepare(`UPDATE l1_core_blocks SET is_active=0 WHERE agent_id=?`).run(ag);
             db.prepare(`INSERT INTO l1_core_blocks (agent_id, version, compiled_text, diff_summary, est_tokens, frozen_at, is_active) VALUES (?, ?, ?, 'nightly_rem', ?, ?, 1)`)
-              .run(ag, ver + 1, rem.relational_l1, Math.round(rem.relational_l1.length * 0.7), now);
+              .run(ag, ver + 1, compiledText, Math.round(compiledText.length * 0.7), now);
           }
           if (rem.tem_schema && Number(rem.tem_schema.ecn_critique_score || 0) >= 0.78 && rem.tem_schema.transferable_hint) {
             const s = rem.tem_schema;

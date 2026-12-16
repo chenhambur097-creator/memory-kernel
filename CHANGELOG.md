@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.1 — 2026-12-17
+
+### Fixed
+
+- **SQLite syntax / NULL bug in curiosity nudging.** The cooldown predicate used
+  a JS numeric separator inside SQL and failed on `last_nudged_at IS NULL`. It is
+  now `(? - COALESCE(last_nudged_at, 0)) > 21600000`.
+
+### Added
+
+- **High-drive gaps in nightly L1.** After REM updates a character's L1, up to
+  three active `epistemic_gaps` with `curiosity_drive >= 0.55` are appended as
+  「最近有点在意的事」 with a soft "bring it up naturally" hint. Only nightly
+  consolidation changes L1, so the daytime prefix and KV-cache hits are unaffected.
+- `eval/eval_dream_mock.mjs` now covers casual-mode gap recall (including the
+  `last_nudged_at` update) and the nightly L1 gap section.
+
 ## 0.2.0 — 2026-12-16
 
 ### Fixed

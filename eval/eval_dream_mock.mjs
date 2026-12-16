@@ -122,10 +122,38 @@ check('consolidation watermarks persisted', wm >= 2, `rows=${wm}`);
 // ---- batch 2: long event (>120 chars) with keyword at the end; full text must be read ----
 const longText = '这是一段很长的铺垫。' + '无关的细节先略过一遍。'.repeat(20) + '总之如果下雨就改去旧书店吧。';
 check('long event is longer than the 120-char index preview', longText.length > 120, `len=${longText.length}`);
+const gapDefs = [
+  ['gap-l1-1', 0.95, '为什么会突然想起旧书店？'],
+  ['gap-l1-2', 0.85, '对方最近是不是睡得不太好？'],
+  ['gap-l1-3', 0.75, '下次要不要问问那场流星雨？'],
+  ['gap-l1-4', 0.70, '这条不该出现在 L1 里。'],
+];
+const insGap = db.prepare(`INSERT INTO epistemic_gaps (gap_id, agent_id, target_entity, gap_type, question_core, trigger_evidence, relevance_score, controllability, curiosity_drive, status, created_at, last_nudged_at) VALUES (?, 'agent_a', 'owner', 'unexplored_interest', ?, 'eval-seed', 0.6, 0.7, ?, 'active', ?, 0)`);
+for (const [id, drive, q] of gapDefs) insGap.run(id, q, drive, now);
+
 const tNew = now - 60_000;
 append({ event_id: 'evt-new-1', ts: tNew, platform: 'local', platform_msg_id: 'evt-new-1', chat_id: 'group:demo', chat_type: 'group', speaker_id: 'owner', speaker_name: 'owner', present_agents: ['agent_a', 'agent_b'], text: longText });
 const r4 = await cognition.runNightlyConsolidation();
 check('incremental run picks up only the new event', r4.ok && r4.processed === 1, JSON.stringify(r4));
+
+// ---- curiosity: high-drive gaps reach nightly L1 and casual recall ----
+const l1Row = db.prepare(`SELECT compiled_text FROM l1_core_blocks WHERE agent_id='agent_a' AND is_active=1`).get();
+const l1Text = l1Row?.compiled_text || '';
+check('nightly L1 includes top-3 high-drive gaps',
+  gapDefs.slice(0, 3).every(([, , q]) => l1Text.includes(q)) && !l1Text.includes(gapDefs[3][2]),
+  l1Text);
+let recallErr = null;
+let recallBlock = '';
+try {
+  const rr = await cognition.recallForAgent('agent_a', '最近有什么一直想知道的事情吗？');
+  recallBlock = rr.promptBlock || '';
+} catch (e) {
+  recallErr = e;
+}
+check('casual recall on 0-nudged gap does not throw SQLite error', recallErr === null, recallErr?.message);
+check('casual recall surfaces curiosity hint', /顺势|好奇|在意/.test(recallBlock) && recallBlock.includes(gapDefs[0][2]), recallBlock);
+const nudged = db.prepare(`SELECT last_nudged_at FROM epistemic_gaps WHERE gap_id='gap-l1-1'`).get();
+check('casual recall updates last_nudged_at', Number(nudged?.last_nudged_at) > 0, `got ${nudged?.last_nudged_at}`);
 const fNew = db.prepare(`SELECT * FROM semantic_facts WHERE fact_text LIKE '%旧书店%'`).get();
 check('full event text read (keyword past 120 chars)', Boolean(fNew), 'no fact about 旧书店');
 check('new memory keeps its source ts', fNew && Number(fNew.valid_from) === tNew, `got ${fNew?.valid_from}`);

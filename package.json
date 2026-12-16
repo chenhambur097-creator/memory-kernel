@@ -1,6 +1,6 @@
 {
   "name": "memory-kernel-oss",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A local-first cognitive memory kernel for multi-agent chat companions: append-only event log, per-agent query-level epistemic isolation, incremental nightly biphasic consolidation, and HTTP + MCP interfaces.",
   "type": "module",
   "engines": {
