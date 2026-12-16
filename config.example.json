@@ -1,0 +1,10 @@
+{
+  "port": 3721,
+  "agents": ["agent_a", "agent_b", "agent_c"],
+  "defaultAgent": "agent_a",
+  "maxL1Bytes": 4096,
+  "dreamHour": 4,
+  "pollIntervalMs": 2500,
+  "ignoreSessions": [],
+  "adapters": []
+}

@@ -1,0 +1,25 @@
+{
+  "name": "memory-kernel-oss",
+  "version": "0.1.0",
+  "description": "A local-first cognitive memory kernel for multi-agent chat companions: append-only event log, per-agent epistemic isolation, nightly biphasic consolidation, and HTTP + MCP interfaces.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "author": "chenhambur097-creator",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/chenhambur097-creator/memory-kernel.git"
+  },
+  "homepage": "https://github.com/chenhambur097-creator/memory-kernel#readme",
+  "bugs": {
+    "url": "https://github.com/chenhambur097-creator/memory-kernel/issues"
+  },
+  "scripts": {
+    "start": "node src/memory-daemon.mjs",
+    "mcp": "node src/mcp-server.mjs",
+    "eval": "node eval/eval_sample.mjs",
+    "eval:selfplay": "node eval/eval_selfplay_batch.mjs"
+  },
+  "license": "MIT"
+}
