@@ -15,7 +15,8 @@
   「最近有点在意的事」 with a soft "bring it up naturally" hint. Only nightly
   consolidation changes L1, so the daytime prefix and KV-cache hits are unaffected.
 - `eval/eval_dream_mock.mjs` now covers casual-mode gap recall (including the
-  `last_nudged_at` update) and the nightly L1 gap section.
+  `last_nudged_at` update) and the nightly L1 gap section. The offline suite
+  totals 32 checks (8 sample + 24 dream-mock).
 
 ## 0.2.0 — 2026-12-16
 

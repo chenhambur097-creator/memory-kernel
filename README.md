@@ -36,7 +36,11 @@ No real conversations, accounts, or local paths ship with this repository.
     stays the write time.
   - NREM extracts episodes/facts and resolves or opens curiosity gaps. REM
     rewrites each agent's L1 summary, distills transferable relational schemas,
-    and emits interaction priors.
+    and emits interaction priors. Up to three active curiosity gaps with
+    `curiosity_drive >= 0.55` are appended to that L1 as a short
+    「最近有点在意的事」 section with a soft "bring it up naturally" hint.
+    Only the nightly pass changes L1, so the daytime prefix and KV-cache hits
+    stay intact.
   - Each successful run emits one structured log line:
     `[dream] {"at":...,"ok":true,"ms":...,"processed":...,"added":{...},"l1":{...}}`.
   - In-transaction dedupe checks (`evidence event + text`) make re-extraction
@@ -108,7 +112,7 @@ src/
 scripts/
   snapshot-sqlite.mjs read-only VACUUM INTO + gzip rolling snapshot (keep 3)
 eval/
-  sample-timeline.json  synthetic fixture (12 events, 5 facts, 3 episodes, 7 checks)
+  sample-timeline.json  synthetic fixture (12 events, 5 facts, 3 episodes, 8 checks)
   eval_sample.mjs       offline smoke evaluation (no API key)
   eval_dream_mock.mjs   offline consolidation end-to-end test with a Mock LLM
   eval_selfplay_batch.mjs  LLM-judged blind prediction evaluation
@@ -256,9 +260,12 @@ and a walk-through.
 ## Evaluation
 
 ```bash
-npm run eval            # offline: sample retrieval/isolation + Mock-LLM consolidation
+npm run eval            # offline: 32 checks (sample + Mock-LLM consolidation)
 DEEPSEEK_API_KEY=... npm run eval:selfplay   # LLM-judged blind prediction eval on data/
 ```
+
+`npm run eval` runs 32 offline checks in total: 8 in `eval_sample.mjs` and 24
+in `eval_dream_mock.mjs` (no network or API key).
 
 - `eval_sample.mjs` loads `eval/sample-timeline.json` into a temporary database,
   seeds the fixture's derived memories, and checks retrieval expectations plus
@@ -268,7 +275,10 @@ DEEPSEEK_API_KEY=... npm run eval:selfplay   # LLM-judged blind prediction eval 
   retrieval ("今天"/"昨天") not discarding older memories; catch-up of events
   older than 24 hours via the persisted consolidation watermark; full-text
   reading beyond the 120-char preview; and idempotency (immediate rerun is a
-  no-op; watermark loss does not duplicate facts/episodes).
+  no-op; watermark loss does not duplicate facts/episodes). It also verifies
+  that up to three high-drive active gaps reach the nightly L1 and that
+  casual-mode recall applies the `last_nudged_at` cooldown without SQLite
+  errors.
 
 ## Field telemetry (sanitized)
 
@@ -333,7 +343,7 @@ content, account identifiers, or local paths are included.
 
 ## Changelog
 
-See [CHANGELOG.md](CHANGELOG.md). Current version: 0.2.0.
+See [CHANGELOG.md](CHANGELOG.md). Current version: 0.2.1.
 
 ## License
 
